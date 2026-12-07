@@ -400,6 +400,15 @@ dash.draw('basket_rows', (tb) => {
 // 스프레드
 (function () {
   const f1 = d3.format(',.1f');
+  // 이탈 단계: 2 = ±2STD 밖, 3 = ±3STD 밖
+  const lvl = (v, u, d, u3, d3) => {
+    if (v == null || u == null || d == null) return { dir: '', lv: 0 };
+    const dir = v > u ? 'up' : v < d ? 'dn' : '';
+    if (!dir) return { dir: '', lv: 0 };
+    const x3 = dir === 'up' ? (u3 != null && v > u3) : (d3 != null && v < d3);
+    return { dir, lv: x3 ? 3 : 2 };
+  };
+  const cls = (o) => (o.dir ? o.dir + (o.lv === 3 ? ' x3' : '') : '');
   dash.draw('spread_asof', (el) => { const r = DS.rows(el, 'spread_asof'); if (r && r[0]) el.textContent = DS.date(r[0]['기준일']); });
   dash.draw('spread_band', (el) => {
     const s = dash.data('spread_tbl'); el.replaceChildren();
@@ -408,37 +417,41 @@ dash.draw('basket_rows', (tb) => {
     s.data.forEach((r) => {
       if (r['구분'] !== prev) { const g = document.createElement('div'); g.className = 'bd-grp'; g.textContent = r['구분']; el.appendChild(g); prev = r['구분']; }
       const cur = DS.num(r['현재']), m = DS.num(r['평균6M']), u = DS.num(r['평균+2STD']), d = DS.num(r['평균-2STD']);
+      const u3 = DS.num(r['평균+3STD']), d3 = DS.num(r['평균-3STD']);
       const row = document.createElement('div'); row.className = 'bd-row';
       const nm = document.createElement('span'); nm.className = 'bd-name'; nm.textContent = r['스프레드']; nm.title = r['스프레드'];
-      const out = cur != null && u != null && d != null ? (cur > u ? 'up' : cur < d ? 'dn' : '') : '';
+      const o = lvl(cur, u, d, u3, d3); const out = cls(o);
       const val = document.createElement('span'); val.className = 'bd-val ' + out; val.textContent = cur == null ? '—' : f1(cur);
+      if (o.lv === 3) val.title = '±3STD 이탈';
       const tr = document.createElement('div'); tr.className = 'bd-track';
       if (cur != null && m != null && u != null && d != null) {
-        let half = Math.max(u - m, m - d) * 1.5; half = Math.max(half, Math.abs(cur - m) * 1.08, 0.01);
+        let half = Math.max(u - m, m - d) * 1.5; if (u3 != null && d3 != null) half = Math.max(half, (u3 - m) * 1.12, (m - d3) * 1.12);
+        half = Math.max(half, Math.abs(cur - m) * 1.08, 0.01);
         const lo = m - half; const pos = (x) => Math.max(0, Math.min(100, ((x - lo) / (2 * half)) * 100));
         const band = document.createElement('div'); band.className = 'bd-band'; band.style.left = pos(d) + '%'; band.style.width = (pos(u) - pos(d)) + '%';
+        if (u3 != null && d3 != null) { const b3 = document.createElement('div'); b3.className = 'bd-band3'; b3.style.left = pos(d3) + '%'; b3.style.width = (pos(u3) - pos(d3)) + '%'; tr.appendChild(b3); }
         const mean = document.createElement('div'); mean.className = 'bd-mean'; mean.style.left = pos(m) + '%';
         const dot = document.createElement('div'); dot.className = 'bd-dot ' + out; dot.style.left = pos(cur) + '%';
-        tr.title = `현재 ${f1(cur)} · 평균 ${f1(m)} · 밴드 ${f1(d)} ~ ${f1(u)}`;
+        tr.title = `현재 ${f1(cur)} · 평균 ${f1(m)} · ±2STD ${f1(d)} ~ ${f1(u)}` + (u3 != null && d3 != null ? ` · ±3STD ${f1(d3)} ~ ${f1(u3)}` : '');
         tr.append(band, mean, dot);
       }
       row.append(nm, val, tr); el.appendChild(row);
     });
   });
   dash.draw('spread_rows', (tb) => {
-    const rows = DS.rows(tb, 'spread_tbl', 9); if (!rows) return;
+    const rows = DS.rows(tb, 'spread_tbl', 11); if (!rows) return;
     tb.replaceChildren(); let prev = null;
     rows.forEach((r) => {
       const tr = document.createElement('tr');
       if (r['구분'] !== prev && prev !== null) tr.className = 'grp';
       DS.td(tr, r['구분'] !== prev ? r['구분'] : '', 'l'); prev = r['구분'];
       DS.td(tr, r['스프레드'], 'l');
-      const cur = DS.num(r['현재']), up = DS.num(r['평균+2STD']), dn = DS.num(r['평균-2STD']);
-      const out = cur != null && up != null && dn != null && (cur > up || cur < dn);
-      DS.td(tr, cur == null ? '' : f1(cur), out ? 'out ' + (cur > up ? 'up' : 'dn') : '');
+      const cur = DS.num(r['현재']);
+      const o = lvl(cur, DS.num(r['평균+2STD']), DS.num(r['평균-2STD']), DS.num(r['평균+3STD']), DS.num(r['평균-3STD']));
+      DS.td(tr, cur == null ? '' : f1(cur), o.dir ? 'out ' + cls(o) : '');
       DS.td(tr, DS.num(r['평균6M']) == null ? '' : f1(+r['평균6M']));
       const df = DS.num(r['대비']); DS.td(tr, df == null ? '' : d3.format('+,.1f')(df), DS.sgn(df));
-      ['표준편차6M', '평균+2STD', '평균-2STD', '표준편차60D'].forEach((k) => { const v = DS.num(r[k]); DS.td(tr, v == null ? '' : f1(v), 'muted'); });
+      ['표준편차6M', '평균+2STD', '평균-2STD', '평균+3STD', '평균-3STD', '표준편차60D'].forEach((k) => { const v = DS.num(r[k]); DS.td(tr, v == null ? '' : f1(v), 'muted'); });
       tb.appendChild(tr);
     });
   });
@@ -446,20 +459,20 @@ dash.draw('basket_rows', (tb) => {
   dash.draw('spread_cur', (el) => {
     const sid = el.getAttribute('data-sid'); const last = lastOf(sid);
     if (!last) { el.textContent = '—'; return; }
-    const v = +last[sid], u = DS.num(last[sid + '_u']), d = DS.num(last[sid + '_d']);
+    const v = +last[sid], o = lvl(v, DS.num(last[sid + '_u']), DS.num(last[sid + '_d']), DS.num(last[sid + '_u3']), DS.num(last[sid + '_d3']));
     el.textContent = f1(v);
-    el.className = u != null && d != null && (v > u || v < d) ? (v > u ? 'up' : 'dn') : '';
+    el.className = cls(o);
   });
   dash.draw('spread_chart', (el) => {
     const sid = el.getAttribute('data-sid');
     const s = dash.data('spread_ts'); if (s.status !== 'ok' || !el.clientWidth) return;
     const parse = d3.utcParse('%Y-%m-%d');
-    const rows = s.data.map((r) => ({ t: parse(r['일자']), v: DS.num(r[sid]), m: DS.num(r[sid + '_m']), u: DS.num(r[sid + '_u']), d: DS.num(r[sid + '_d']) })).filter((r) => r.t).sort((a, b) => a.t - b.t);
+    const rows = s.data.map((r) => ({ t: parse(r['일자']), v: DS.num(r[sid]), m: DS.num(r[sid + '_m']), u: DS.num(r[sid + '_u']), d: DS.num(r[sid + '_d']), u3: DS.num(r[sid + '_u3']), d3: DS.num(r[sid + '_d3']) })).filter((r) => r.t).sort((a, b) => a.t - b.t);
     el.replaceChildren();
     const W = Math.max(220, el.clientWidth), Hh = 160;
     const title = el.parentElement ? el.parentElement.querySelector('.ds-mini-h span') : null;
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', Hh).attr('role', 'img').attr('aria-label', (title ? title.textContent : sid) + ' 스프레드 추이(bp)와 6개월 평균 ±2STD 밴드');
-    const vals = []; rows.forEach((r) => ['v', 'u', 'd'].forEach((k) => { if (r[k] != null) vals.push(r[k]); }));
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', Hh).attr('role', 'img').attr('aria-label', (title ? title.textContent : sid) + ' 스프레드 추이(bp)와 6개월 평균 ±2STD 밴드, ±3STD 선');
+    const vals = []; rows.forEach((r) => ['v', 'u', 'd', 'u3', 'd3'].forEach((k) => { if (r[k] != null) vals.push(r[k]); }));
     const y = d3.scaleLinear().domain(d3.extent(vals)).nice();
     const meas = svg.append('g'); const ml = (d3.max(y.ticks(4).map((t) => meas.append('text').text(d3.format(',.0f')(t)).node().getComputedTextLength())) || 24) + 8; meas.remove();
     const m = { t: 6, r: 6, b: 20, l: ml };
@@ -469,6 +482,7 @@ dash.draw('basket_rows', (tb) => {
     svg.append('g').attr('transform', `translate(0,${Hh - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 70))).tickSizeOuter(0).tickFormat(d3.utcFormat('%y.%m')));
     const band = rows.filter((r) => r.u != null && r.d != null);
     if (band.length) svg.append('path').datum(band).attr('d', d3.area().x((r) => x(r.t)).y0((r) => y(r.d)).y1((r) => y(r.u))).style('fill', dash.colors[0]).attr('opacity', 0.12);
+    ['u3', 'd3'].forEach((k) => { if (rows.some((r) => r[k] != null)) svg.append('path').datum(rows).attr('fill', 'none').attr('stroke-width', 1).attr('stroke-dasharray', '2,2').attr('opacity', 0.55).style('stroke', dash.colors[0]).attr('d', d3.line().defined((r) => r[k] != null).x((r) => x(r.t)).y((r) => y(r[k]))); });
     if (rows.some((r) => r.m != null)) svg.append('path').datum(rows).attr('fill', 'none').attr('stroke-width', 1).attr('stroke-dasharray', '4,3').style('stroke', 'var(--color-fg-muted)').attr('d', d3.line().defined((r) => r.m != null).x((r) => x(r.t)).y((r) => y(r.m)));
     svg.append('path').datum(rows).attr('fill', 'none').attr('stroke-width', 1.6).style('stroke', dash.colors[0]).attr('d', d3.line().defined((r) => r.v != null).x((r) => x(r.t)).y((r) => y(r.v)));
     const tip = document.createElement('div'); tip.className = 'ds-tip'; tip.hidden = true; el.appendChild(tip);
@@ -478,7 +492,7 @@ dash.draw('basket_rows', (tb) => {
       const [px] = d3.pointer(ev, svg.node()); const r = rows[bis(rows, x.invert(px))]; if (!r) return;
       vline.attr('x1', x(r.t)).attr('x2', x(r.t)).attr('opacity', 1);
       tip.replaceChildren(); const b = document.createElement('b'); b.textContent = d3.utcFormat('%Y-%m-%d')(r.t); tip.appendChild(b);
-      [['스프레드', r.v], ['6M 평균', r.m], ['+2STD', r.u], ['-2STD', r.d]].forEach(([l, v]) => { if (v == null) return; const dv = document.createElement('div'); dv.textContent = `${l}: ${f1(v)}`; tip.appendChild(dv); });
+      [['스프레드', r.v], ['6M 평균', r.m], ['+2STD', r.u], ['-2STD', r.d], ['+3STD', r.u3], ['-3STD', r.d3]].forEach(([l, v]) => { if (v == null) return; const dv = document.createElement('div'); dv.textContent = `${l}: ${f1(v)}`; tip.appendChild(dv); });
       tip.hidden = false; tip.style.top = '4px'; const tx = x(r.t); const tw = tip.offsetWidth; tip.style.left = (tx + 10 + tw > W ? tx - 10 - tw : tx + 10) + 'px';
     };
     svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', Hh - m.t - m.b).attr('fill', 'transparent').on('pointermove', show).on('pointerdown', show).on('pointerleave', () => { tip.hidden = true; vline.attr('opacity', 0); });
@@ -488,14 +502,15 @@ dash.draw('basket_rows', (tb) => {
     tb.replaceChildren(); if (!sid) return;
     const last = lastOf(sid); if (!last) return;
     const v = DS.num(last[sid]), mm = DS.num(last[sid + '_m']), u = DS.num(last[sid + '_u']), d = DS.num(last[sid + '_d']);
-    const cols = [['현재', v], ['6M 평균', mm], ['+2STD', u], ['-2STD', d]].filter((c) => c[1] != null);
+    const u3 = DS.num(last[sid + '_u3']), d3 = DS.num(last[sid + '_d3']); const o = lvl(v, u, d, u3, d3);
+    const cols = [['현재', v], ['6M 평균', mm], ['+2STD', u], ['-2STD', d], ['+3STD', u3], ['-3STD', d3]].filter((c) => c[1] != null);
     const thead = document.createElement('thead'); const hr = document.createElement('tr');
     cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c[0]; hr.appendChild(th); });
     thead.appendChild(hr);
     const tbody = document.createElement('tbody'); const tr = document.createElement('tr');
     cols.forEach((c, i) => {
       const td = document.createElement('td'); td.textContent = f1(c[1]);
-      if (i === 0 && u != null && d != null && (v > u || v < d)) td.className = 'out ' + (v > u ? 'up' : 'dn');
+      if (i === 0 && o.dir) td.className = 'out ' + cls(o);
       if (i > 0) td.style.color = 'var(--color-fg-muted)';
       tr.appendChild(td);
     });
@@ -528,6 +543,13 @@ dash.calc('spread_out', {
     .filter((r) => +r['현재'] > +r['평균+2STD'] || +r['현재'] < +r['평균-2STD'])
     .map((r) => ({ 스프레드: r['스프레드'], 방향: +r['현재'] > +r['평균+2STD'] ? '상단' : '하단' })),
 });
+dash.calc('spread_out3', {
+  inputs: ['spread_tbl'],
+  fn: (spread_tbl) => spread_tbl
+    .filter((r) => r['현재'] !== '' && r['평균+3STD'] !== undefined && r['평균+3STD'] !== '' && r['평균-3STD'] !== '')
+    .filter((r) => +r['현재'] > +r['평균+3STD'] || +r['현재'] < +r['평균-3STD'])
+    .map((r) => ({ 스프레드: r['스프레드'], 방향: +r['현재'] > +r['평균+3STD'] ? '상단' : '하단' })),
+});
 dash.calc('fx_since', {
   inputs: ['ktbf_cum'],
   fn: (ktbf_cum) => {
@@ -559,14 +581,16 @@ dash.calc('fx_since', {
   dash.draw('kpi_mmf', (el) => { const r = DS.rows(el, 'deposit'); if (!r) return; const x = r.find((y) => y['항목'] === 'MMF'); el.textContent = x ? DS.f0(+x['잔액']) : '—'; });
   dash.draw('kpi_mmf_d', (el) => { const r = DS.rows(el, 'deposit'); if (!r) return; const x = r.find((y) => y['항목'] === 'MMF'); const v = x ? DS.num(x['전일비']) : null; el.textContent = v == null ? '—' : signed(v); el.className = DS.sgn(v); });
   [['kpi_bank_t', '특은'], ['kpi_bank_s', '시은']].forEach(([n, g]) => dash.draw(n, (el) => { const r = DS.rows(el, 'bank_month_group'); if (!r) return; const x = r.find((y) => y['구분'] === g); const v = x ? DS.num(x['발행진도율']) : null; el.textContent = v == null ? '—' : d3.format('.1f')(v * 100) + '%'; }));
-  dash.draw('kpi_out_n', (el) => { el.textContent = String((dash.data('spread_out').data || []).length); });
-  dash.draw('kpi_out_list', (el) => {
-    const list = dash.data('spread_out').data || []; el.replaceChildren();
-    if (!list.length) { el.textContent = '모두 밴드 안'; return; }
-    list.forEach((r, i) => {
-      if (i) el.appendChild(document.createTextNode(', '));
-      const sp = document.createElement('span'); sp.textContent = r['스프레드']; sp.className = r['방향'] === '상단' ? 'up' : 'dn';
-      el.appendChild(sp);
+  [['kpi_out', 'spread_out', '모두 ±2STD 안'], ['kpi_out3', 'spread_out3', '모두 ±3STD 안']].forEach(([k, id, none]) => {
+    dash.draw(k + '_n', (el) => { el.textContent = String((dash.data(id).data || []).length); });
+    dash.draw(k + '_list', (el) => {
+      const list = dash.data(id).data || []; el.replaceChildren();
+      if (!list.length) { el.textContent = none; return; }
+      list.forEach((r, i) => {
+        if (i) el.appendChild(document.createTextNode(', '));
+        const sp = document.createElement('span'); sp.textContent = r['스프레드']; sp.className = r['방향'] === '상단' ? 'up' : 'dn';
+        el.appendChild(sp);
+      });
     });
   });
 })();

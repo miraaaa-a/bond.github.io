@@ -68,11 +68,17 @@
 .bd-val { text-align: right; font-variant-numeric: tabular-nums; }
 .bd-val.up, .bd-val.dn { font-weight: 700; }
 .bd-track { position: relative; height: 14px; }
+.bd-track .bd-band3 { position: absolute; top: 3px; bottom: 3px; background: color-mix(in srgb, var(--dash-c0) 7%, transparent); border: 1px dashed color-mix(in srgb, var(--dash-c0) 45%, transparent); border-radius: 3px; box-sizing: border-box; }
 .bd-track .bd-band { position: absolute; top: 3px; bottom: 3px; background: color-mix(in srgb, var(--dash-c0) 18%, transparent); border-radius: 3px; }
 .bd-track .bd-mean { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-fg-muted); }
 .bd-track .bd-dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--dash-c0); }
 .bd-track .bd-dot.up { background: #d33b3b; }
 .bd-track .bd-dot.dn { background: #2e6fdb; }
+.bd-track .bd-dot.x3 { box-shadow: 0 0 0 2px var(--color-panel), 0 0 0 3.5px currentColor; }
+.bd-track .bd-dot.up.x3 { color: #d33b3b; } .bd-track .bd-dot.dn.x3 { color: #2e6fdb; }
+.bd-val.x3, .ds-tbl td.out.x3, .ds-mtbl td.out.x3, .ds-mini-h b.x3 { background: color-mix(in srgb, currentColor 13%, transparent); border-radius: 3px; }
+.bd-val.x3::after, .ds-tbl td.out.x3::after, .ds-mini-h b.x3::after { content: '3σ'; font-size: 9px; font-weight: 700; margin-left: 2px; vertical-align: super; }
+.bd-key-band3 { display: inline-block; vertical-align: middle; margin-right: 4px; width: 16px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--dash-c0) 7%, transparent); border: 1px dashed color-mix(in srgb, var(--dash-c0) 45%, transparent); box-sizing: border-box; }
 .bd-key-band, .bd-key-mean, .bd-key-dot { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .bd-key-band { width: 16px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--dash-c0) 18%, transparent); }
 .bd-key-mean { width: 1px; height: 12px; background: var(--color-fg-muted); }
@@ -133,6 +139,7 @@
     <a class="ds-kpi" href="#deposit"><span class="k-lab">MMF 잔액</span><b class="k-val" data-draw="kpi_mmf">—</b><span class="k-sub">백억원 · 전일비 <span data-draw="kpi_mmf_d">—</span></span></a>
     <a class="ds-kpi" href="#bank"><span class="k-lab">은행채 당월 발행 진도율</span><b class="k-val"><span data-draw="kpi_bank_t">—</span> <small>특은</small></b><span class="k-sub">시은 <span data-draw="kpi_bank_s">—</span></span></a>
     <a class="ds-kpi" href="#spread"><span class="k-lab">스프레드 ±2STD 이탈</span><b class="k-val"><span data-draw="kpi_out_n">—</span><small>개</small></b><span class="k-sub" data-draw="kpi_out_list">—</span></a>
+    <a class="ds-kpi" href="#spread"><span class="k-lab">스프레드 ±3STD 이탈</span><b class="k-val"><span data-draw="kpi_out3_n">—</span><small>개</small></b><span class="k-sub" data-draw="kpi_out3_list">—</span></a>
   </section>
 
   <section class="ds-sec" id="deposit">
@@ -356,17 +363,17 @@
     <h2>국고·크레딧 스프레드 <span class="ds-unit">단위: bp · 기준일 <span data-draw="spread_asof">—</span></span></h2>
     <div class="ds-card">
       <h3>현재 위치 vs 6개월 밴드</h3>
-      <div class="ds-legend"><span><i class="bd-key-band"></i>평균 ±2STD</span><span><i class="bd-key-mean"></i>6M 평균</span><span><i class="bd-key-dot"></i>현재</span><span>밴드 밖이면 <b class="up">위</b> / <b class="dn">아래</b> 색으로 표시</span></div>
+      <div class="ds-legend"><span><i class="bd-key-band"></i>평균 ±2STD</span><span><i class="bd-key-band3"></i>평균 ±3STD</span><span><i class="bd-key-mean"></i>6M 평균</span><span><i class="bd-key-dot"></i>현재</span><span>±2STD 밖이면 <b class="up">위</b> / <b class="dn">아래</b> 색, ±3STD 밖이면 <b>3σ</b> 표시</span></div>
       <div class="ds-bands" data-draw="spread_band"></div>
     </div>
     <details class="ds-card ds-scroll">
       <summary>현재 vs 6개월 평균 표 보기</summary>
       <table class="ds-tbl" style="margin-top: var(--cds-gap-sm)">
-        <thead><tr><th class="l">구분</th><th class="l">스프레드</th><th>현재</th><th>6M 평균</th><th>대비</th><th>6M 표준편차</th><th>평균+2STD</th><th>평균-2STD</th><th>60일 표준편차</th></tr></thead>
+        <thead><tr><th class="l">구분</th><th class="l">스프레드</th><th>현재</th><th>6M 평균</th><th>대비</th><th>6M 표준편차</th><th>평균+2STD</th><th>평균-2STD</th><th>평균+3STD</th><th>평균-3STD</th><th>60일 표준편차</th></tr></thead>
         <tbody data-draw="spread_rows"></tbody>
       </table>
     </details>
-    <div class="ds-legend"><span><i style="border-color: var(--dash-c0)"></i>스프레드</span><span><i class="dash" style="border-color: var(--color-fg-muted)"></i>6M 평균</span><span><i style="border-color: var(--dash-c0); border-top-width: 8px; opacity: .15"></i>평균 ±2STD</span></div>
+    <div class="ds-legend"><span><i style="border-color: var(--dash-c0)"></i>스프레드</span><span><i class="dash" style="border-color: var(--color-fg-muted)"></i>6M 평균</span><span><i style="border-color: var(--dash-c0); border-top-width: 8px; opacity: .15"></i>평균 ±2STD</span><span><i style="border-color: var(--dash-c0); border-top-style: dotted; opacity: .6"></i>평균 ±3STD</span></div>
     <div id="spread-minis"></div>
   </section>
   <p class="ds-asof">이 페이지는 매 영업일 아침 자동으로 갱신됩니다.</p>
